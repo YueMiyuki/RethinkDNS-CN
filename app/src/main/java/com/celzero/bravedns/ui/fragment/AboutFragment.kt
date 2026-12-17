@@ -59,7 +59,6 @@ import com.celzero.bravedns.databinding.DialogInfoRulesLayoutBinding
 import com.celzero.bravedns.databinding.DialogWhatsnewBinding
 import com.celzero.bravedns.databinding.FragmentAboutBinding
 import com.celzero.bravedns.net.go.GoVpnAdapter
-import com.celzero.bravedns.rpnproxy.RpnProxyManager
 import com.celzero.bravedns.scheduler.BugReportZipper
 import com.celzero.bravedns.scheduler.BugReportZipper.getZipFileName
 import com.celzero.bravedns.scheduler.EnhancedBugReport
@@ -73,7 +72,6 @@ import com.celzero.bravedns.sponsor.repository.SponsorRepository
 import com.celzero.bravedns.ui.HomeScreenActivity
 import com.celzero.bravedns.ui.activity.ConsoleLogActivity
 import com.celzero.bravedns.ui.activity.EventsActivity
-import com.celzero.bravedns.ui.activity.FragmentHostActivity
 import com.celzero.bravedns.ui.bottomsheet.BugReportFilesBottomSheet
 import com.celzero.bravedns.util.Constants.Companion.INIT_TIME_MS
 import com.celzero.bravedns.util.Constants.Companion.TIME_FORMAT_4
@@ -248,7 +246,6 @@ class AboutFragment : Fragment(R.layout.fragment_about), View.OnClickListener, K
         b.fhsTitleRethink.setOnClickListener(this)
         b.aboutSponsor.setOnClickListener(this)
         b.aboutSponsorAgain.setOnClickListener(this)
-        b.aboutManageRpn.setOnClickListener(this)
         b.aboutWebsite.setOnClickListener(this)
         b.aboutTwitter.setOnClickListener(this)
         b.aboutGithub.setOnClickListener(this)
@@ -361,14 +358,6 @@ class AboutFragment : Fragment(R.layout.fragment_about), View.OnClickListener, K
     }
 
     private fun updateSponsorInfo() {
-        if (RpnProxyManager.isRpnEnabled()) {
-            b.aboutSponsor.visibility = View.GONE
-            b.aboutManageRpn.visibility = View.VISIBLE
-            b.sponsorInfoUsage.visibility = View.GONE
-            b.aboutCommunitySponsor.visibility = View.GONE
-            return
-        }
-
         viewLifecycleOwner.lifecycleScope.launch {
             // Seed immediately from a one-shot DB read so the sponsor CTA reflects the
             // persisted sponsorship state before the reactive flow emits. Without this,
@@ -386,7 +375,6 @@ class AboutFragment : Fragment(R.layout.fragment_about), View.OnClickListener, K
     private suspend fun applySponsorState(isSponsored: Boolean) {
         if (isSponsored) {
             b.aboutSponsor.visibility = View.GONE
-            b.aboutManageRpn.visibility = View.GONE
             b.sponsorInfoUsage.visibility = View.GONE
             b.aboutCommunitySponsor.visibility = View.VISIBLE
 
@@ -397,21 +385,10 @@ class AboutFragment : Fragment(R.layout.fragment_about), View.OnClickListener, K
             }
         } else {
             b.aboutSponsor.visibility = View.VISIBLE
-            b.aboutManageRpn.visibility = View.GONE
             b.sponsorInfoUsage.visibility = View.VISIBLE
             b.aboutCommunitySponsor.visibility = View.GONE
             b.sponsorInfoUsage.text = getSponsorInfo()
         }
-    }
-
-    private fun openRpnDashboardScreen() {
-        startActivity(
-            FragmentHostActivity.createIntent(
-                context = requireContext(),
-                fragmentClass = RethinkPlusDashboardFragment::class.java,
-                args = Bundle()
-            )
-        )
     }
 
     private fun getVersionName(): String {
@@ -492,9 +469,6 @@ class AboutFragment : Fragment(R.layout.fragment_about), View.OnClickListener, K
             }
             b.aboutSponsorAgain -> {
                 sponsorProvider.openSponsor(requireContext())
-            }
-            b.aboutManageRpn -> {
-                openRpnDashboardScreen()
             }
             b.mozillaImg -> {
                 // no-link, no action

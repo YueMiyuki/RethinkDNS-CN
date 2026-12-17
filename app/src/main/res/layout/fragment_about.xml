@@ -135,31 +135,6 @@
                     android:textColor="?attr/secondaryTextColor"
                     android:textSize="@dimen/large_font_text_view" />
 
-                <androidx.appcompat.widget.AppCompatTextView
-                    android:id="@+id/about_manage_rpn"
-                    style="@style/TextAppearance.AppCompat.Subhead"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginTop="10dp"
-                    android:layout_marginEnd="16dp"
-                    android:layout_marginBottom="16dp"
-                    android:background="@drawable/rectangle_border_background"
-                    android:clickable="true"
-                    android:drawableStart="@drawable/ic_rethink_plus"
-                    android:drawablePadding="-15dp"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
-                    android:gravity="center"
-                    android:paddingStart="18dp"
-                    android:paddingTop="12dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="12dp"
-                    android:visibility="gone"
-                    android:text="Manage RPN"
-                    android:textColor="?attr/secondaryTextColor"
-                    android:textSize="@dimen/large_font_text_view" />
-
                 <LinearLayout
                     android:id="@+id/about_community_sponsor"
                     android:layout_width="match_parent"
