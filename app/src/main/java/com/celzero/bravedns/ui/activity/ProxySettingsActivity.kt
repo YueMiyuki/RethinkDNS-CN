@@ -50,7 +50,6 @@ import com.celzero.bravedns.database.Severity
 import com.celzero.bravedns.databinding.DialogSetProxyBinding
 import com.celzero.bravedns.databinding.FragmentProxyConfigureBinding
 import com.celzero.bravedns.net.doh.Transaction
-import com.celzero.bravedns.rpnproxy.RpnProxyManager
 import com.celzero.bravedns.service.EventLogger
 import com.celzero.bravedns.service.FirewallManager
 import com.celzero.bravedns.service.PersistentState
@@ -60,18 +59,14 @@ import com.celzero.bravedns.service.WireguardManager
 import com.celzero.bravedns.service.WireguardManager.WG_UPTIME_THRESHOLD
 import com.celzero.bravedns.ui.BaseActivity
 import com.celzero.bravedns.ui.bottomsheet.OrbotBottomSheet
-import com.celzero.bravedns.ui.fragment.RethinkPlusFragment
-import com.celzero.bravedns.ui.fragment.ServerSelectionFragment
 import com.celzero.bravedns.util.Constants
 import com.celzero.bravedns.util.Logger
 import com.celzero.bravedns.util.Logger.LOG_TAG_PROXY
 import com.celzero.bravedns.util.OrbotHelper
-import com.celzero.bravedns.util.SnackbarHelper.capitalizeWords
 import com.celzero.bravedns.util.Themes
 import com.celzero.bravedns.util.Themes.Companion.getCurrentTheme
 import com.celzero.bravedns.util.UIUtils
 import com.celzero.bravedns.util.UIUtils.openUrl
-import com.celzero.bravedns.util.Utilities
 import com.celzero.bravedns.util.Utilities.delay
 import com.celzero.bravedns.util.Utilities.isAtleastQ
 import com.celzero.bravedns.util.Utilities.isValidPort
@@ -152,7 +147,6 @@ class ProxySettingsActivity : BaseActivity(R.layout.fragment_proxy_configure) {
         refreshOrbotUi()
         handleProxyUi()
         displayWireguardUi()
-        displayRpnUi()
         // socks5 may have changed in its own screen
         refreshSocks5Status()
         startStatusPolling()
@@ -179,20 +173,10 @@ class ProxySettingsActivity : BaseActivity(R.layout.fragment_proxy_configure) {
 
     private fun initView() {
         b.settingsActivityHttpProxyProgress.visibility = View.GONE
-
-        if (Utilities.isFdroidFlavour()) {
-            b.rpnHeader.visibility = View.GONE
-            b.settingsActivityRpnContainer.visibility = View.GONE
-        }
         displayHttpProxyUi()
     }
 
     private fun initClickListeners() {
-
-        b.settingsActivityRpnContainer.setOnClickListener { openRpnScreen() }
-
-        b.rpnRefresh.setOnClickListener { refresh(b.rpnRefresh) }
-
         b.wgRefresh.setOnClickListener { refresh(b.wgRefresh) }
 
         b.settingsActivitySocks5Rl.setOnClickListener { openSocks5Screen() }
@@ -286,12 +270,7 @@ class ProxySettingsActivity : BaseActivity(R.layout.fragment_proxy_configure) {
         iv.isEnabled = false
         iv.animation = animation
         iv.startAnimation(animation)
-        io {
-            if (RpnProxyManager.isRpnActive()) {
-                VpnController.refreshRpnProxy(Backend.RpnWin)
-            }
-            VpnController.refreshOrPauseOrResumeOrReAddProxies()
-        }
+        io { VpnController.refreshOrPauseOrResumeOrReAddProxies() }
         delay(REFRESH_TIMEOUT, lifecycleScope) {
             if (isFinishing) return@delay
 
@@ -450,81 +429,6 @@ class ProxySettingsActivity : BaseActivity(R.layout.fragment_proxy_configure) {
                 }
             }
         }
-    }
-
-    /**
-     * Updates the RPN row description to reflect the current subscription / activation state.
-     *
-     * - RPN enabled & active → show selected-country summary (same style as WireGuard desc)
-     * - RPN enabled / valid sub but not yet active → show plan name
-     * - No valid subscription → default "Subscribe" call-to-action
-     *
-     * Always visible, the row is the entry point to either subscribe or manage the proxy.
-     */
-    private fun displayRpnUi() {
-        val isEnabled = RpnProxyManager.isRpnEnabled()
-        val hasValidSub = RpnProxyManager.hasValidSubscription()
-        val isActive = RpnProxyManager.isRpnActive()
-
-        when {
-            isEnabled && isActive -> {
-                io {
-                    val selectedConfigs = RpnProxyManager.getSelectedCCs()
-                    val ccs = selectedConfigs.map { it.city.capitalizeWords() }
-                    val desc =
-                        if (selectedConfigs.isNotEmpty()) {
-                            val countryList =
-                                ccs.take(6).joinToString(", ")
-                            getString(
-                                R.string.two_argument_dot,
-                                getString(R.string.lbl_active),
-                                countryList,
-                            )
-                        } else {
-                            getString(
-                                R.string.two_argument_dot,
-                                getString(R.string.lbl_active),
-                                getString(R.string.rpn_title),
-                            )
-                        }
-                    uiCtx {
-                        b.settingsActivityRpnDesc.text = desc
-                        b.settingsActivityRpnIcon.alpha = 1.0f
-                        b.wgRefresh.visibility = View.GONE
-                    }
-                }
-            }
-            isEnabled || hasValidSub -> {
-                // Subscription valid but proxy not yet active
-                b.settingsActivityRpnDesc.text = getString(R.string.rpn_title)
-                b.settingsActivityRpnIcon.alpha = 1.0f
-                b.wgRefresh.visibility = View.GONE
-            }
-            else -> {
-                b.settingsActivityRpnDesc.text = getString(R.string.proxy_rpn_desc_inactive)
-                b.settingsActivityRpnIcon.alpha = 0.5f
-                b.wgRefresh.visibility = View.VISIBLE
-            }
-        }
-    }
-
-    /**
-     * Navigates to the appropriate RPN screen:
-     * - If the user has an active/valid subscription → open [ServerSelectionFragment] so they can
-     *   manage which countries to proxy through.
-     * - Otherwise → open [RethinkPlusFragment] (the purchase / sign-up flow).
-     */
-    private fun openRpnScreen() {
-        val fragmentClass: Class<out androidx.fragment.app.Fragment> =
-            if (RpnProxyManager.isRpnEnabled() || RpnProxyManager.hasValidSubscription()) {
-                ServerSelectionFragment::class.java
-            } else {
-                RethinkPlusFragment::class.java
-            }
-
-        val intent =
-            FragmentHostActivity.createIntent(context = this, fragmentClass = fragmentClass)
-        startActivity(intent)
     }
 
     private fun displayWireguardUi() {

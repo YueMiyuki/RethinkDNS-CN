@@ -2756,10 +2756,6 @@
     <string name="rpn_desc_three" translatable="true">Ad-free browsing</string>
     <string name="rpn_desc_four" translatable="true">Multi-hop • Double encryption</string>
 
-    <!-- ProxySettingsActivity RPN section -->
-    <string name="proxy_rpn_heading" translatable="false">Rethink Proxy Network</string>
-    <string name="proxy_rpn_desc_inactive" translatable="false">Subscribe to route traffic through Rethink servers</string>
-
     <!-- ServerWgConfigDetailActivity live stats card -->
     <string name="lbl_last_handshake" translatable="false">Last Handshake</string>
     <string name="lbl_last_open" translatable="false">Last Reconnect</string>
