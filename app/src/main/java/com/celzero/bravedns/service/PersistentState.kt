@@ -872,6 +872,25 @@ class PersistentState(context: Context) : SimpleKrate(context), KoinComponent {
 
     var showRethinkBlockNotification by booleanPref("show_rethink_block_notification").withDefault<Boolean>(true)
 
+    init {
+        // must stay below the property declarations, as it uses them
+        replaceUnreachableDns()
+    }
+
+    /**
+     * Moves saved DNS choices off zero.rethinkdns.com, which is unreachable from mainland China.
+     * They can come from an older install or from a restored backup of the upstream app.
+     */
+    private fun replaceUnreachableDns() {
+        if (defaultDnsUrl == Constants.BLOCK_FREE_DNS_ZERO) {
+            defaultDnsUrl = Constants.ALIDNS_DOH_URL
+        }
+        if (blockFreeDns.endsWith(Constants.BLOCK_FREE_DNS_ZERO)) {
+            blockFreeDns =
+                blockFreeDns.replace(Constants.BLOCK_FREE_DNS_ZERO, Constants.ALIDNS_DOH_URL)
+        }
+    }
+
     private fun defaultAllowedDnsRecordTypes(): String {
         return setOf(
             ResourceRecordTypes.A.name,
