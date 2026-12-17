@@ -104,7 +104,6 @@ import com.celzero.bravedns.ui.activity.ConfigureRethinkBasicActivity.Companion.
 import com.celzero.bravedns.ui.activity.CustomRulesActivity
 import com.celzero.bravedns.ui.activity.DnsDetailActivity
 import com.celzero.bravedns.ui.activity.FirewallActivity
-import com.celzero.bravedns.ui.activity.FragmentHostActivity
 import com.celzero.bravedns.ui.activity.NetworkLogsActivity
 import com.celzero.bravedns.ui.activity.PauseActivity
 import com.celzero.bravedns.ui.activity.ProxySettingsActivity
@@ -564,22 +563,16 @@ class HomeScreenFragment : Fragment(R.layout.fragment_home_screen) {
 
         b.fhsCardProxyLl.setOnClickListener {
             Logger.v(LOG_TAG_UI, "$TAG: click event on proxy card")
-            // RPN-owned cards (active or stopped-but-purchased) land on RPN
-            // server selection; only when RPN AND WireGuard are both active
-            // does the tap open the combined proxy settings screen.
-            val isRpnOwned = RpnProxyManager.isRpnActive() || RpnProxyManager.hasValidSubscription()
-            when {
-                isRpnOwned && appConfig.isWireGuardEnabled() -> startActivity(ScreenType.PROXY)
-                isRpnOwned -> openRpnServerSelection()
-                // with socks5 also on, land on the combined screen that shows both
-                appConfig.isWireGuardEnabled() && !appConfig.isCustomSocks5Enabled() ->
-                    startActivity(ScreenType.PROXY_WIREGUARD)
-                else -> startActivity(ScreenType.PROXY)
+            // with socks5 also on, land on the combined screen that shows both
+            if (appConfig.isWireGuardEnabled() && !appConfig.isCustomSocks5Enabled()) {
+                startActivity(ScreenType.PROXY_WIREGUARD)
+            } else {
+                startActivity(ScreenType.PROXY)
             }
             logEvent(
                 EventType.UI_NAVIGATION,
                 "HomeScreen: Proxy card clicked",
-                "Navigating to rpn: ${RpnProxyManager.isRpnActive()}, wg: ${appConfig.isWireGuardEnabled()}  from HomeScreenFragment"
+                "Navigating to proxy, wg: ${appConfig.isWireGuardEnabled()} from HomeScreenFragment"
             )
         }
 
@@ -599,31 +592,6 @@ class HomeScreenFragment : Fragment(R.layout.fragment_home_screen) {
         } else {
             // no-op
         }
-    }
-
-    private fun openRpnDashboardScreen() {
-        val args = Bundle().apply { putString("ARG_KEY", "Launch_Rethink_Support_Dashboard") }
-        startActivity(
-            FragmentHostActivity.createIntent(
-                context = requireContext(),
-                fragmentClass = RethinkPlusDashboardFragment::class.java,
-                args = args
-            )
-        )
-    }
-
-    /**
-     * Opens the RPN server-selection screen directly, bypassing
-     * [ProxySettingsActivity]. Used when the proxy card is tapped while RPN
-     * is active.
-     */
-    private fun openRpnServerSelection() {
-        startActivity(
-            FragmentHostActivity.createIntent(
-                context = requireContext(),
-                fragmentClass = ServerSelectionFragment::class.java
-            )
-        )
     }
 
     private fun logEvent(type: EventType, msg: String, details: String) {
