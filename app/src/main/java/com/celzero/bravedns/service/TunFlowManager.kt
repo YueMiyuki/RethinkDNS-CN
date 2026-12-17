@@ -1020,9 +1020,7 @@ object TunFlowManager : KoinComponent {
             return mark
         }
 
-        // subscription/proxy health is reconciled on VPN start (see
-        // BraveVPNService.makeOrUpdateVpnAdapter -> checkForPlusSubscription) and kept
-        // healthy by GlobalProxyHandler; no need to re-check on every flow/inflow.
+        // proxy health is kept by GlobalProxyHandler; no need to re-check on every flow/inflow.
 
         if (cm != null) {
             // in case of multiple proxies we do not need to write the log as we are not sure

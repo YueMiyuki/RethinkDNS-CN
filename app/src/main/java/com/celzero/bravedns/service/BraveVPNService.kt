@@ -58,9 +58,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import com.celzero.bravedns.R
 import com.celzero.bravedns.RethinkDnsApplication.Companion.DEBUG
 import com.celzero.bravedns.data.AppConfig
@@ -72,8 +69,6 @@ import com.celzero.bravedns.database.EventSource
 import com.celzero.bravedns.database.EventType
 import com.celzero.bravedns.database.RefreshDatabase
 import com.celzero.bravedns.database.RpnLog
-import com.celzero.bravedns.iab.InAppBillingHandler
-import com.celzero.bravedns.iab.SubscriptionCheckWorker
 import com.celzero.bravedns.net.go.GoVpnAdapter
 import com.celzero.bravedns.net.manager.ConnectionTracer
 import com.celzero.bravedns.receiver.NotificationActionReceiver
@@ -1342,48 +1337,6 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Network
         return START_STICKY
     }
 
-    private suspend fun checkForPlusSubscription() {
-        // initiate the billing client if it is not already initialized
-        if (!InAppBillingHandler.isBillingClientSetup()) {
-            InAppBillingHandler.initiate(this.applicationContext)
-            Logger.i(LOG_TAG_VPN, "checkForPlusSubscription: billing client initiated")
-        } else {
-            Logger.i(LOG_TAG_VPN, "checkForPlusSubscription: billing client already setup")
-        }
-
-        // start the subscription check only if the user has enabled the feature
-        // invoke the work manager to check the subscription status
-        if (RpnProxyManager.isRpnEnabled()) {
-            io("rethinkPlusSubs") {
-                // Proxy setup is decoupled from the subscription check: a Go-backend
-                // exception here (e.g. addNewWinServer/setRpnAutoMode) must not prevent
-                // the SubscriptionCheckWorker from running. Proxy health is independently
-                // reconciled by GlobalProxyHandler (every 2 min) and RpnProxyUpdateWorker
-                // (every 45 min), so a failure here is non-fatal.
-                try {
-                    handleRpnProxies()
-                } catch (e: Exception) {
-                    Logger.e(LOG_TAG_VPN, "checkForPlusSubscription(rpn): handleRpnProxies failed (non-fatal), proxy self-heal deferred to GlobalProxyHandler: ${e.message}", e)
-                }
-                // KEEP: only enqueue if a SubscriptionCheckWorker with this unique name
-                // is not already enqueued or running; avoids redundant work on repeated
-                // VPN adapter creations (e.g. network-driven restarts).
-                Logger.i(LOG_TAG_VPN, "checkForPlusSubscription(rpn): enqueue work manager (KEEP)")
-                val workManager = WorkManager.getInstance(this)
-                val workRequest = OneTimeWorkRequestBuilder<SubscriptionCheckWorker>().build()
-                workManager.enqueueUniqueWork(
-                    SubscriptionCheckWorker.WORK_NAME,
-                    ExistingWorkPolicy.KEEP,
-                    workRequest
-                )
-            }
-            // TOOD: write listener to check the subscription status, if worker fails
-            // reset the last check time
-        } else {
-            Logger.i(LOG_TAG_VPN, "checkForPlusSubscription(rpn): feature disabled")
-        }
-    }
-
     suspend fun handleRpnProxies() {
         Logger.v(LOG_TAG_VPN, "RpnMgr handleRpnProxies, rpnActive? ${RpnProxyManager.isRpnActive()}")
         Logger.v(LOG_TAG_VPN, "RpnMgr handleRpnProxies, mode: ${RpnProxyManager.rpnMode().name}, state: ${RpnProxyManager.rpnState().name}")
@@ -2415,7 +2368,6 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Network
                     vpnAdapter = GoVpnAdapter(ctx, vpnScope, fd, ifaceAddresses, mtu, nwMtu, opts) // may throw
                     Logger.d(LOG_TAG_VPN, "vpn-adapter created with ifaddr: $ifaceAddresses, protos: $protos")
                     io("tunInit") { vpnAdapter?.initResolverProxiesPcap(opts) }
-                    io("rpnCheck") { checkForPlusSubscription() }
                     return@withContext ok
                 } else {
                     Logger.i(LOG_TAG_VPN, "vpn-adapter exists, fd: $fd, policy: ${restartPolicy.name}, lockdown: $lockdown, protos: $protos, mtu: $mtu, nwMtu: $nwMtu")
@@ -3221,8 +3173,6 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Network
         GlobalProxyHandler.stop()
         wgProxyPingController.stopAll()
         VpnController.onVpnDestroyed()
-        // stop the inapp billing handler if it exists
-        //InAppBillingHandler.endConnection()
         try {
             // this will also cancels the restarter state flow
             vpnScope.cancel("vpnDestroy")
