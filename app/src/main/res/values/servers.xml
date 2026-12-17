@@ -44,4 +44,9 @@
     <string name="ips19" translatable="false">172.67.70.254,104.26.14.30,104.26.15.30,2606:4700:20::ac43:46fe,2606:4700:20::681a:f1e,2606:4700:20::681a:e1e</string>
     <string name="url20" translatable="false">https://freedns.controld.com/p1</string>
     <string name="ips20" translatable="false">76.76.2.11,2606:1a40::11</string>
+    <!-- DNSPod serves DoH and DoT on these ips only; 119.29.29.29 and 182.254.116.116 are for plain DNS -->
+    <string name="url21" translatable="false">https://doh.pub/dns-query</string>
+    <string name="ips21" translatable="false">1.12.12.12,120.53.53.53</string>
+    <string name="url22" translatable="false">tls://dot.pub</string>
+    <string name="ips22" translatable="false">1.12.12.12,120.53.53.53</string>
 </resources>

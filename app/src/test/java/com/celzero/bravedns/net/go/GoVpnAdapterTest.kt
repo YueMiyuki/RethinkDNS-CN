@@ -478,6 +478,15 @@ class GoVpnAdapterTest : KoinTest {
     }
 
     @Test
+    fun `companion getIpString pins dnspod for doh and dot`() {
+        val dnsPodIps = "1.12.12.12,120.53.53.53"
+        val ctx = contextWithServerTable()
+
+        assertEquals(dnsPodIps, GoVpnAdapter.getIpString(ctx, "https://doh.pub/dns-query"))
+        assertEquals(dnsPodIps, GoVpnAdapter.getIpString(ctx, "dot.pub"))
+    }
+
+    @Test
     fun `companion getIpString pins every default dns server`() {
         val ctx = contextWithServerTable()
 

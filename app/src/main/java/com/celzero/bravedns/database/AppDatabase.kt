@@ -18,6 +18,7 @@ package com.celzero.bravedns.database
 import com.celzero.bravedns.util.Logger
 import com.celzero.bravedns.util.Logger.LOG_TAG_APP_DB
 import android.content.Context
+import android.database.SQLException
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -204,9 +205,69 @@ abstract class AppDatabase : RoomDatabase() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     super.onOpen(db)
                     setJournalSizeLimit(db)
+                    addMainlandChinaDnsEndpoints(db)
                     Logger.i(LOG_TAG_APP_DB, "Database opened, ${db.version}")
                 }
             }
+
+        // adds Aliyun and DNSPod as default (non-deletable) DoH, DoT and DNS53 endpoints, when
+        // missing. this runs on open instead of in a migration, so that this distribution does
+        // not take up a schema version that upstream will use for a migration of its own.
+        // the DoH and DoT hosts must have the corresponding ip addresses in servers.xml
+        private fun addMainlandChinaDnsEndpoints(db: SupportSQLiteDatabase) {
+            try {
+                addDoHEndpoint(db, "Aliyun", Constants.ALIDNS_DOH_URL, "aliyun_dns_desc")
+                addDoHEndpoint(db, "DNSPod", "https://doh.pub/dns-query", "dnspod_dns_desc")
+                addDoTEndpoint(db, "Aliyun", "tls://dns.alidns.com", "aliyun_dns_desc")
+                addDoTEndpoint(db, "DNSPod", "tls://dot.pub", "dnspod_dns_desc")
+                addDns53Endpoint(db, "Aliyun", "223.5.5.5,223.6.6.6")
+                addDns53Endpoint(db, "DNSPod", "119.29.29.29,182.254.116.116")
+            } catch (e: SQLException) {
+                // the app works without these, so never fail to open the database over them
+                Logger.e(LOG_TAG_APP_DB, "err adding dns endpoints: ${e.message}", e)
+            }
+        }
+
+        private fun addDoHEndpoint(
+            db: SupportSQLiteDatabase,
+            name: String,
+            url: String,
+            descRes: String
+        ) {
+            db.execSQL(
+                "INSERT INTO DoHEndpoint(dohName, dohURL, dohExplanation, isSelected, isCustom, " +
+                        "isSecure, modifiedDataTime, latency) SELECT ?, ?, ?, 0, 0, 1, 0, 0 " +
+                        "WHERE NOT EXISTS " +
+                        "(SELECT 1 FROM DoHEndpoint WHERE dohURL = ? AND isCustom = 0)",
+                arrayOf(name, url, "R.string.$descRes", url)
+            )
+        }
+
+        private fun addDoTEndpoint(
+            db: SupportSQLiteDatabase,
+            name: String,
+            url: String,
+            descRes: String
+        ) {
+            db.execSQL(
+                "INSERT INTO DoTEndpoint(name, url, desc, isSelected, isCustom, isSecure, " +
+                        "modifiedDataTime, latency) SELECT ?, ?, ?, 0, 0, 1, 0, 0 " +
+                        "WHERE NOT EXISTS " +
+                        "(SELECT 1 FROM DoTEndpoint WHERE url = ? AND isCustom = 0)",
+                arrayOf(name, url, "R.string.$descRes", url)
+            )
+        }
+
+        private fun addDns53Endpoint(db: SupportSQLiteDatabase, name: String, ips: String) {
+            db.execSQL(
+                "INSERT INTO DNSProxyEndpoint(proxyName, proxyType, proxyAppName, proxyIP, " +
+                        "proxyPort, isSelected, isCustom, modifiedDataTime, latency) " +
+                        "SELECT ?, 'External', 'None', ?, 53, 0, 0, 0, 0 " +
+                        "WHERE NOT EXISTS " +
+                        "(SELECT 1 FROM DNSProxyEndpoint WHERE proxyIP = ? AND isCustom = 0)",
+                arrayOf(name, ips, ips)
+            )
+        }
 
         // PRAGMA journal_size_limit sets *and* returns the new limit, i.e. it is a
         // result-returning pragma; SQLiteDatabase.execSQL() rejects such statements

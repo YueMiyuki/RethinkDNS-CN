@@ -1917,6 +1917,8 @@
     <string name="cleanbrowsing_family_dns_desc" translatable="true">Family filter blocks access to all adult, pornographic and explicit sites. It also blocks proxy and VPN domains that could be used to bypass our filters. Mixed content sites (like Reddit) are also blocked. Google, Bing and Youtube are set to the Safe Mode.</string>
     <string name="cleanbrowsing_adult_dns_desc" translatable="true">Adult filter blocks access to all adult, pornographic and explicit sites. It does not block proxy or VPNs, nor mixed-content sites. Sites like Reddit are allowed. Google and Bing are set to the Safe Mode.</string>
     <string name="quad9_dns_desc" translatable="true">Quad9 routes your DNS queries through a secure network of servers around the globe.</string>
+    <string name="aliyun_dns_desc" translatable="true">Alibaba Cloud\'s public DNS. Suited for use in mainland China.</string>
+    <string name="dnspod_dns_desc" translatable="true">Tencent Cloud DNSPod\'s public DNS. Suited for use in mainland China.</string>
 
     <!-- dnscrypt description -->
     <string name="crypt_cleanbrowsing_family_desc" translatable="true">Blocks access to all adult, pornographic and explicit sites. It also blocks proxy and VPN domains that are used to bypass the filters. Mixed content sites (like Reddit) are also blocked. Google, Bing and Youtube are set to the Safe Mode.</string>

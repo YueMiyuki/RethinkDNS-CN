@@ -922,6 +922,8 @@
     <string name="cleanbrowsing_adult_dns_desc" translatable="true">成人过滤器拦截对所有成人、色情与露骨网站的访问。其不拦截代理或 VPN ，也不拦截混合内容网站。 Reddit 一类的网站被放行。 Google 与 Bing 会被设置为安全模式。</string>
     <string name="google_dns_desc" translatable="true">不拦截任何 DNS 请求。使用 Google 的 DNS 端点。</string>
     <string name="quad9_dns_desc" translatable="true">Quad9 将您的 DNS 请求经过一个全球范围内的安全服务器网络路由。</string>
+    <string name="aliyun_dns_desc" translatable="true">阿里云公共 DNS，适合在中国大陆使用。</string>
+    <string name="dnspod_dns_desc" translatable="true">腾讯云 DNSPod 公共 DNS，适合在中国大陆使用。</string>
     <string name="crypt_cleanbrowsing_family_desc" translatable="true">拦截对所有成人、色情与露骨网站的访问。其亦将拦截可用于绕行过滤器的代理与 VPN 域名。包含混合内容的网站（如 Reddit ）也被拦截。 Google 、 Bing 与 YouTube 被设置为安全模式。</string>
     <string name="crypt_adguard_desc" translatable="true">保护您的设备不受恶意软件等的侵扰。</string>
     <string name="crypt_adguard_family_desc" translatable="true">包含安全搜索与成人内容拦截的 AdGuard DNS 。</string>
