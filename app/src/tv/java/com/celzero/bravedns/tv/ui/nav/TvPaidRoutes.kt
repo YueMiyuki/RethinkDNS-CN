@@ -20,12 +20,11 @@ import androidx.navigation.NavGraphBuilder
  * source set (`app/src/tvBilling/`, grafted onto playTv and websiteTv
  * in `app/build.gradle.kts`) because they import Google-Play-billing
  * classes that the fdroid channel cannot link. This `tv`-source-set
- * shell therefore cannot reference them directly. Instead, billing-capable
- * TV variants register an init ContentProvider (`RpnTvInitProvider`,
- * declared in `src/playTv/AndroidManifest.xml` and
- * `src/websiteTv/AndroidManifest.xml`) which installs the graph builder
- * here at process start — before any Compose code runs. Variants without
- * that provider keep `null` here and neither the "RPN" rail entry
+ * shell therefore cannot reference them directly and takes a graph builder
+ * through [install] instead.
+ *
+ * RPN is unreachable from mainland China, so no variant of this distribution
+ * calls [install]: the builder stays `null` and neither the "RPN" rail entry
  * nor the paid routes materialize.
  */
 object TvPaidRoutes {
@@ -33,7 +32,7 @@ object TvPaidRoutes {
     /**
      * Registers the paid `rpn` composables into the main NavHost.
      * Invoked once from [TvNavScaffold]'s NavHost builder; assigned only
-     * by the billing-capable TV init provider.
+     * by [install].
      */
     @Volatile
     var rpnGraphBuilder: (NavGraphBuilder.(NavController) -> Unit)? = null

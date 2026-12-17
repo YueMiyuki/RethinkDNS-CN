@@ -36,9 +36,8 @@ internal const val RPN_CHECKOUT_PATTERN = "rpn/checkout?extend={extend}"
 internal const val RPN_DASHBOARD_ROUTE = "rpn/dashboard"
 
 /**
- * Registers the paid RPN destinations into the main TV NavHost. Called
- * once from [com.celzero.bravedns.tv.ui.nav.TvPaidRoutes] by
- * [RpnTvInitProvider].
+ * Registers the paid RPN destinations into the main TV NavHost, when
+ * installed through [com.celzero.bravedns.tv.ui.nav.TvPaidRoutes].
  *
  * Route map mirrors the phone flow: hub (entitlement check) → checkout
  * (RethinkPlusFragment) → dashboard (RethinkPlusDashboardFragment) →

@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,37 +31,27 @@ import androidx.navigation.NavController
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import com.celzero.bravedns.data.AppConfig
-import com.celzero.bravedns.rpnproxy.RpnProxyManager
 import com.celzero.bravedns.tv.ui.common.Surface
 import androidx.tv.material3.Text
 import com.celzero.bravedns.tv.ui.common.SettingSectionHeader
 import com.celzero.bravedns.tv.ui.common.TvScreenScaffold
-import com.celzero.bravedns.tv.ui.nav.TvPaidRoutes
 import com.celzero.bravedns.tv.ui.theme.TvShapes
 import com.celzero.bravedns.tv.ui.theme.TvSpacing
 import com.celzero.bravedns.tv.ui.theme.TvSurfaceStyles
-import com.celzero.bravedns.util.SnackbarHelper.capitalizeWords
-import com.celzero.bravedns.util.Utilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
- * Proxy destination — RPN status, WireGuard tunnel summary, and
- * SOCKS5/HTTP/Orbot status.
+ * Proxy destination — WireGuard tunnel summary and SOCKS5/HTTP/Orbot
+ * status.
  *
  * Layout:
  *
- *  1. **RPN** — status card mirroring the phone's
- *     `ProxySettingsActivity.displayRpnUi()`: "Active · cities" when
- *     enabled + active, "RPN" when enabled or subscribed, "Subscribe"
- *     otherwise. Navigates to the RPN hub (`rpn`), which
- *     dispatches to dashboard or checkout. Hidden on channels without
- *     billing (fdroid).
- *  2. **WireGuard** — live summary of active tunnel names; drills
+ *  1. **WireGuard** — live summary of active tunnel names; drills
  *     into the tunnel list (`wg/list`) which owns per-tunnel cards,
  *     enable/disable, and "+ Add tunnel".
- *  3. **Other proxies** — read-only summary card for the legacy
+ *  2. **Other proxies** — read-only summary card for the legacy
  *     SOCKS5 / HTTP / Orbot proxy state (the phone surfaces a full
  *     form for these; on TV the editor will land alongside the
  *     custom-DNS editor in the polish phase).
@@ -81,7 +70,6 @@ import org.koin.compose.koinInject
 @Composable
 fun ProxyScreen(navController: NavController) {
     val appConfig = koinInject<AppConfig>()
-    val rpnVisible = remember { TvPaidRoutes.isInstalled && !Utilities.isFdroidFlavour() }
 
     val proxyDetails by produceState(initialValue = ProxyDetails()) {
         value = withContext(Dispatchers.IO) {
@@ -99,14 +87,9 @@ fun ProxyScreen(navController: NavController) {
         }
     }
 
-    val rpnStatus by produceState(initialValue = "Subscribe") {
-        if (!rpnVisible) return@produceState
-        value = withContext(Dispatchers.IO) { rpnStatusValue() }
-    }
-
     TvScreenScaffold(
         title = "Proxy",
-        subtitle = "RPN, WireGuard, plus SOCKS5 / HTTP / Orbot status.",
+        subtitle = "WireGuard, plus SOCKS5 / HTTP / Orbot status.",
     ) {
         Column(
             modifier = Modifier
@@ -114,15 +97,6 @@ fun ProxyScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(TvSpacing.RowGap),
         ) {
-            if (rpnVisible) {
-                SettingSectionHeader("Rethink Private Network")
-                ProxyStatusCard(
-                    label = "RPN",
-                    value = rpnStatus,
-                    onClick = { navController.navigate("rpn") },
-                )
-            }
-
             SettingSectionHeader("WireGuard")
             ProxyStatusCard(
                 label = "WireGuard",
@@ -149,7 +123,7 @@ fun ProxyScreen(navController: NavController) {
 
             Spacer(Modifier.height(TvSpacing.SectionGap))
             Text(
-                text = "Tap RPN to manage your subscription and servers. Tap WireGuard to add or manage tunnels. Tap SOCKS5 or HTTP to edit the proxy credentials.",
+                text = "Tap WireGuard to add or manage tunnels. Tap SOCKS5 or HTTP to edit the proxy credentials.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(bottom = 24.dp),
@@ -180,28 +154,6 @@ private fun summarizeActiveWgs(active: List<String>, tunnelCount: Int): String? 
         ""
     }
     return "${active.size} active · $shown$more"
-}
-
-// Same three-state resolution as the phone's displayRpnUi(), without
-// the string resources (TV convention is hardcoded English).
-private suspend fun rpnStatusValue(): String {
-    val isEnabled = RpnProxyManager.isRpnEnabled()
-    val hasValidSub = RpnProxyManager.hasValidSubscription()
-    val isActive = RpnProxyManager.isRpnActive()
-    return when {
-        isEnabled && isActive -> {
-            val ccs = RpnProxyManager.getSelectedCCs()
-                .map { it.city.capitalizeWords() }
-                .filter { it.isNotBlank() }
-            if (ccs.isNotEmpty()) {
-                "Active · ${ccs.take(6).joinToString(", ")}"
-            } else {
-                "Active · RPN"
-            }
-        }
-        isEnabled || hasValidSub -> "RPN"
-        else -> "Subscribe"
-    }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

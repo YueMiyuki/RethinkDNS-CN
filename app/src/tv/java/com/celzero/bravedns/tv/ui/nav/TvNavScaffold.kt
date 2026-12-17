@@ -128,10 +128,8 @@ fun TvNavScaffold(pendingRoute: String? = null, onRouteConsumed: () -> Unit = {}
                 onRouteConsumed()
             }
 
-            // The paid RPN rail entry materializes only when the
-            // billing-capable init provider installed the rpn sub-graph (see
-            // TvPaidRoutes); evaluated once — the provider runs before
-            // the first composition frame.
+            // The paid RPN rail entry materializes only when the rpn
+            // sub-graph is installed (see TvPaidRoutes); evaluated once.
             val destinations = remember { visibleTvDestinations() }
 
             // A FocusRequester per top-level rail destination. When
@@ -300,9 +298,9 @@ fun TvNavScaffold(pendingRoute: String? = null, onRouteConsumed: () -> Unit = {}
                         composable("settings/console-log") { ConsoleLogScreen() }
 
                         // Paid RPN sub-graph (rpn/hub → checkout / servers /
-                        // dashboard / manage). Registered only when the
-                        // billing-capable init provider installed a builder; the
-                        // matching rail entry is filtered out otherwise.
+                        // dashboard / manage). Registered only when a builder is
+                        // installed; the matching rail entry is filtered out
+                        // otherwise.
                         TvPaidRoutes.rpnGraphBuilder?.invoke(this, navController)
                     }
                 }
