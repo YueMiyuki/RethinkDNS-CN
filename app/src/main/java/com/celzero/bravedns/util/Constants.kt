@@ -330,11 +330,14 @@ class Constants {
 
         const val BLOCK_FREE_DNS_ZERO = "https://zero.rethinkdns.com/dns-query"
 
+        // AliDNS; reachable from mainland China, where upstream's zero.rethinkdns.com is not
+        const val ALIDNS_DOH_URL = "https://dns.alidns.com/dns-query"
+
         // all fallback dns servers should have the corresponding ip address in servers.xml
         val DEFAULT_DNS_LIST =
             listOf(
                 DefaultDnsServer(0, "System", "", "None"),
-                DefaultDnsServer(1, "Rethink", "https://zero.rethinkdns.com/dns-query", "DoH"),
+                DefaultDnsServer(1, "Aliyun", ALIDNS_DOH_URL, "DoH"),
                 DefaultDnsServer(2, "Google", "https://dns.google/dns-query", "DoH"),
                 DefaultDnsServer(3, "Cloudflare", "https://cloudflare-dns.com/dns-query", "DoH"),
                 DefaultDnsServer(4, "Quad9", "https://dns.quad9.net/dns-query", "DoH")

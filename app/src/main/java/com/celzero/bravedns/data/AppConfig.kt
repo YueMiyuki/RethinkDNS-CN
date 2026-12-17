@@ -90,7 +90,8 @@ internal constructor(
 
         private const val ORBOT_DNS = "Orbot"
 
-        const val BOOTSTRAP_DNS_IF_NET_DNS_EMPTY = "9.9.9.9,2620:fe::fe"
+        // AliDNS; plain dns fallback when the device reports no dns servers of its own
+        const val BOOTSTRAP_DNS_IF_NET_DNS_EMPTY = "223.5.5.5,223.6.6.6"
 
         // used to add index to the transport ids added as part of Plus transport
         // for now only DOH, DoT are supported
