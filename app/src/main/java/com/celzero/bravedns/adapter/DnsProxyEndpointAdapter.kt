@@ -166,7 +166,8 @@ class DnsProxyEndpointAdapter(
             }
 
             if (ip.isNullOrBlank()) {
-                ip = endpoint.proxyIP
+                // may hold more than one ip, separated by commas
+                ip = endpoint.proxyIP?.split(",")?.firstOrNull()?.trim()
             }
 
             if (ip.isNullOrBlank()) {
