@@ -2944,8 +2944,6 @@
         <item quantity="other">%d Years</item>
     </plurals>
 
-    <!-- Rethink+ step -->
-    <string name="tour_step_rpn_desc" translatable="false">Go beyond a regular VPN with RPN. Chain countries, relay servers, and private networks to build your own path to the internet with more privacy, flexibility, and control.</string>
     <!-- Label shown in the golden badge strip inside the tooltip card -->
     <string name="tour_premium_badge_label" translatable="false">Premium Feature</string>
 

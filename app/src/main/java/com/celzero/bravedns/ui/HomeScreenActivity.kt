@@ -61,7 +61,6 @@ import com.celzero.bravedns.database.AppDatabase
 import com.celzero.bravedns.database.RefreshDatabase
 import com.celzero.bravedns.database.SmartDnsEndpoint
 import com.celzero.bravedns.database.SmartDnsEndpointRepository
-import com.celzero.bravedns.rpnproxy.RpnProxyManager
 import com.celzero.bravedns.service.AppUpdater
 import com.celzero.bravedns.service.BraveVPNService
 import com.celzero.bravedns.service.FirewallManager
@@ -906,15 +905,6 @@ class HomeScreenActivity : BaseActivity(R.layout.activity_home_screen) {
             .setPopUpTo(popUpTo, inclusive)
             .build()
 
-    /** Cached subscription state; same check the purchase screen redirects on. */
-    private fun isRpnEntitled(): Boolean =
-        try {
-            RpnProxyManager.hasValidSubscription()
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_UI, "isRpnEntitled: subscription check failed: ${e.message}", e)
-            false
-        }
-
     private fun setupNavigationItemSelectedListener() {
         val btmNavView = findViewById<BottomNavigationView>(R.id.nav_view) ?: run {
             Logger.w(LOG_TAG_UI, "setupNavigationItemSelectedListener: BottomNavigationView not found")
@@ -930,68 +920,15 @@ class HomeScreenActivity : BaseActivity(R.layout.activity_home_screen) {
 
         val homeId = R.id.homeScreenFragment
 
-        // Keep the rethinkPlus bottom-nav item highlighted whenever the user is on the
-        // dashboard (a child destination of rethinkPlus that is not itself a menu item).
-        navController.addOnDestinationChangedListener { _, destination, _ ->
-            when (destination.id) {
-                R.id.rethinkPlusDashboardFragment -> {
-                    // Dashboard is a child of the rethinkPlus flow keep rethinkPlus checked.
-                    btmNavView.menu.findItem(R.id.rethinkPlus)?.isChecked = true
-                }
-                R.id.rethinkPlus,
-                R.id.homeScreenFragment,
-                R.id.summaryStatisticsFragment,
-                R.id.configureFragment,
-                R.id.aboutFragment -> {
-                    // These are direct menu items: BottomNavigationView updates isChecked
-                    // automatically when selectedItemId is set; nothing extra needed here.
-                }
-                else -> { /* other destinations: no bottom-nav highlight change */ }
-            }
-        }
-
         btmNavView.setOnItemSelectedListener { item ->
-            val currentId = navController.currentDestination?.id
-
-            // Prevent re-navigating if we are already on this destination (or its child).
-            // For rethinkPlus this also covers rethinkPlusDashboardFragment.
-            val alreadyThere = when (item.itemId) {
-                R.id.rethinkPlus ->
-                    currentId == R.id.rethinkPlus || currentId == R.id.rethinkPlusDashboardFragment
-                else -> currentId == item.itemId
+            // Prevent re-navigating if we are already on this destination.
+            if (navController.currentDestination?.id == item.itemId) {
+                return@setOnItemSelectedListener false
             }
-            if (alreadyThere) return@setOnItemSelectedListener false
 
             // Defer so the selector animation renders before fragment inflation.
             btmNavView.post {
                 when (item.itemId) {
-                    R.id.rethinkPlus -> {
-                        // RPN is not available in alpha builds; show a "coming soon"
-                        // toast and stay on the current destination.
-                        if (Utilities.isAlphaBuild()) {
-                            showToastUiCentered(
-                                this,
-                                getString(R.string.coming_soon_toast),
-                                Toast.LENGTH_SHORT
-                            )
-                            return@post
-                        }
-                        // Entitled users skip the purchase screen entirely.
-                        if (isRpnEntitled()) {
-                            navController.navigate(
-                                R.id.rethinkPlusDashboardFragment,
-                                null,
-                                bottomNavNavOptions(homeId, false)
-                            )
-                        } else {
-                            navController.navigate(
-                                R.id.rethinkPlus,
-                                null,
-                                bottomNavNavOptions(homeId, false)
-                            )
-                        }
-                    }
-
                     homeId -> {
                         navController.navigate(
                             homeId,

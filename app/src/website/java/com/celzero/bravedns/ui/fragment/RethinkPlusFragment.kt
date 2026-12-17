@@ -725,17 +725,8 @@ class RethinkPlusFragment : Fragment(R.layout.fragment_rethink_plus_premium),
     private fun navigateToDashboard(productId: String) {
         if (!isAdded) return
         Logger.i(Logger.LOG_IAB, "$TAG: navigating to dashboard for: $productId")
-
-        try {
-            val navController = findNavController()
-            navController.navigate(R.id.action_switch_to_rethinkPlusDashboardFragment)
-        } catch (_: IllegalStateException) {
-            Logger.w(Logger.LOG_IAB, "$TAG: no NavController found, finishing host activity")
-            if (isAdded) requireActivity().finish()
-        } catch (e: Exception) {
-            Logger.e(Logger.LOG_IAB, "$TAG: navigation failed: ${e.message}", e)
-            if (isAdded) requireActivity().finish()
-        }
+        // not a nav graph destination, so the host activity is the only way back
+        requireActivity().finish()
     }
 
     /**
