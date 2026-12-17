@@ -37,7 +37,7 @@ import com.celzero.bravedns.backup.BackupHelper.Companion.unzip
 import com.celzero.bravedns.data.AppConfig
 import com.celzero.bravedns.database.AppDatabase
 import com.celzero.bravedns.database.LogDatabase
-import com.celzero.bravedns.rpnproxy.SubscriptionStateMachineV2
+import com.celzero.bravedns.rpnproxy.RpnProxyManager
 import com.celzero.bravedns.service.PersistentState
 import com.celzero.bravedns.service.VpnController
 import com.celzero.bravedns.util.Logger
@@ -77,54 +77,24 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
         private const val PROBE_PREFIX = "restore_probe_"
 
         /**
-         * Reconciles subscription rows after a backup restore.
+         * Drops all RPN purchases after a backup restore.
          *
-         * Subscription (SUBS) rows are dropped: Google Play is the single source of
-         * truth for subscriptions and recreates the current row on the next billing
-         * query, so keeping a restored SUBS row can briefly surface a subscription
-         * that no longer belongs to this Play account.
-         *
-         * One-time (INAPP) rows are preserved. Google Play does not return consumed
-         * one-time products on a new device (or after a reinstall), so the restored
-         * row is the only local record that can restore RPN access. The billing
-         * pipeline re-validates these rows against the server before expiring them.
+         * RPN is unavailable in this distribution. A purchase carried over from a backup of the
+         * upstream app would turn RPN back on, with no screen left to turn it off.
          */
-        suspend fun reconcileSubscriptionEntries(appDb: AppDatabase) {
+        suspend fun dropSubscriptionEntries(appDb: AppDatabase) {
             try {
-                val statusDao = appDb.subscriptionStatusDao()
-                val historyDao = appDb.subscriptionStateHistoryDao()
-                val restored = statusDao.getAllSubscriptions()
-                val oneTimeIds = restored
-                    .filter { SubscriptionStateMachineV2.isInAppProduct(it.productId) }
-                    .map { it.id }
-                    .toSet()
-
-                restored.filter { it.id !in oneTimeIds }.forEach { sub ->
-                    try {
-                        appDb.withTransaction {
-                            statusDao.deleteById(sub.id)
-                            historyDao.deleteHistoryBySubscriptionId(sub.id)
-                        }
-                    } catch (e: Exception) {
-                        Logger.crash(
-                            LOG_TAG_BACKUP_RESTORE,
-                            "err while dropping restored subscription row id=${sub.id}, reason? ${e.message}",
-                            e
-                        )
-                    }
+                appDb.withTransaction {
+                    appDb.subscriptionStatusDao().deleteAll()
+                    appDb.subscriptionStateHistoryDao().deleteAll()
                 }
-
-                Logger.i(
-                    LOG_TAG_BACKUP_RESTORE,
-                    "reconciled restored subscription entries: preserved ${oneTimeIds.size} one-time, " +
-                        "dropped ${restored.size - oneTimeIds.size} subscription row(s)"
-                )
+                // the state machine may have activated rpn before the rows were deleted
+                RpnProxyManager.deactivateRpn("dropped restored purchases")
+                Logger.i(LOG_TAG_BACKUP_RESTORE, "dropped restored subscription entries")
             } catch (e: Exception) {
-                // Non-fatal: Play reconciliation and the empty-INAPP server validation
-                // remain as the safety nets for any row this cleanup could not process.
                 Logger.crash(
                     LOG_TAG_BACKUP_RESTORE,
-                    "err while reconciling subscription entries during restore, reason? ${e.message}",
+                    "err while dropping restored subscription entries, reason? ${e.message}",
                     e
                 )
             }
@@ -277,7 +247,7 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
                     clear()
                     backup.forEach { (key, value) ->
                         if (!shouldRestorePref(key)) {
-                            Logger.i(LOG_TAG_BACKUP_RESTORE, "skipping security pref: $key")
+                            Logger.i(LOG_TAG_BACKUP_RESTORE, "skipping pref: $key")
                             return@forEach
                         }
                         when (value) {
@@ -307,9 +277,11 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
     }
 
     // encryption key material must never come from a backup; the device generates
-    // its own (androidx.security keyset, master key)
+    // its own (androidx.security keyset, master key). rpn is unavailable in this
+    // distribution, so its saved state is left out too
     private fun shouldRestorePref(key: String): Boolean {
-        return !key.contains("androidx.security", ignoreCase = true) &&
+        return key != PersistentState.RPN_STATE &&
+                !key.contains("androidx.security", ignoreCase = true) &&
                 !key.contains("keyset", ignoreCase = true) &&
                 !key.contains("master_key", ignoreCase = true)
     }

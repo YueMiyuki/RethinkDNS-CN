@@ -102,6 +102,7 @@ class PersistentState(context: Context) : SimpleKrate(context), KoinComponent {
 
         // RPN server-side DNS mode (0=Default, 1=AntiAd, 2=Parental, 3=Security)
         const val RPN_DNS_URL = "rpn_dns_mode"
+        const val RPN_STATE = "rpn_state"
 
         // CSV of DnsMode.tunType values selected in the multi-select DNS filter UI
         // e.g. "default", "privacy,family", "privacy,family,security"
@@ -438,7 +439,7 @@ class PersistentState(context: Context) : SimpleKrate(context), KoinComponent {
     var rpnMode by intPref("rpn_mode").withDefault<Int>(1)
 
     // current rpn state, see enum RpnState
-    var rpnState by intPref("rpn_state").withDefault<Int>(RpnProxyManager.RpnState.DISABLED.id)
+    var rpnState by intPref(RPN_STATE).withDefault<Int>(RpnProxyManager.RpnState.DISABLED.id)
 
     var nwEngExperimentalFeatures by booleanPref("network_engine_experimental").withDefault<Boolean>(false)
 
