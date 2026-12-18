@@ -140,6 +140,9 @@ class RpnProxyUpdateWorker(
 
             if (!RpnProxyManager.isRpnActive()) {
                 Logger.i(LOG_TAG_PROXY, "$TAG; doWork: RPN not active, skipping update (attempt $attempt)")
+                // nothing turns rpn back on in this distribution, so stop waking up for it; an
+                // older install may have left this periodic work scheduled
+                cancel(applicationContext)
                 return@withContext Result.success()
             }
 
