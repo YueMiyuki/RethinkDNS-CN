@@ -215,16 +215,21 @@ abstract class AppDatabase : RoomDatabase() {
         // not take up a schema version that upstream will use for a migration of its own.
         // the DoH and DoT hosts must have the corresponding ip addresses in servers.xml
         private fun addMainlandChinaDnsEndpoints(db: SupportSQLiteDatabase) {
+            addDoHEndpoint(db, "Aliyun", Constants.ALIDNS_DOH_URL, "aliyun_dns_desc")
+            addDoHEndpoint(db, "DNSPod", "https://doh.pub/dns-query", "dnspod_dns_desc")
+            addDoTEndpoint(db, "Aliyun", Constants.ALIDNS_DOT_URL, "aliyun_dns_desc")
+            addDoTEndpoint(db, "DNSPod", "tls://dot.pub", "dnspod_dns_desc")
+            addDns53Endpoint(db, "Aliyun", "223.5.5.5,223.6.6.6")
+            addDns53Endpoint(db, "DNSPod", "119.29.29.29,182.254.116.116")
+        }
+
+        // the app works without these endpoints, so one that cannot be added must neither fail
+        // the database open nor keep the others from being added
+        private fun addEndpoint(db: SupportSQLiteDatabase, sql: String, args: Array<String>) {
             try {
-                addDoHEndpoint(db, "Aliyun", Constants.ALIDNS_DOH_URL, "aliyun_dns_desc")
-                addDoHEndpoint(db, "DNSPod", "https://doh.pub/dns-query", "dnspod_dns_desc")
-                addDoTEndpoint(db, "Aliyun", Constants.ALIDNS_DOT_URL, "aliyun_dns_desc")
-                addDoTEndpoint(db, "DNSPod", "tls://dot.pub", "dnspod_dns_desc")
-                addDns53Endpoint(db, "Aliyun", "223.5.5.5,223.6.6.6")
-                addDns53Endpoint(db, "DNSPod", "119.29.29.29,182.254.116.116")
+                db.execSQL(sql, args)
             } catch (e: SQLException) {
-                // the app works without these, so never fail to open the database over them
-                Logger.e(LOG_TAG_APP_DB, "err adding dns endpoints: ${e.message}", e)
+                Logger.e(LOG_TAG_APP_DB, "err adding dns endpoint ${args.first()}: ${e.message}", e)
             }
         }
 
@@ -234,7 +239,8 @@ abstract class AppDatabase : RoomDatabase() {
             url: String,
             descRes: String
         ) {
-            db.execSQL(
+            addEndpoint(
+                db,
                 "INSERT INTO DoHEndpoint(dohName, dohURL, dohExplanation, isSelected, isCustom, " +
                         "isSecure, modifiedDataTime, latency) SELECT ?, ?, ?, 0, 0, 1, 0, 0 " +
                         "WHERE NOT EXISTS " +
@@ -249,7 +255,8 @@ abstract class AppDatabase : RoomDatabase() {
             url: String,
             descRes: String
         ) {
-            db.execSQL(
+            addEndpoint(
+                db,
                 "INSERT INTO DoTEndpoint(name, url, desc, isSelected, isCustom, isSecure, " +
                         "modifiedDataTime, latency) SELECT ?, ?, ?, 0, 0, 1, 0, 0 " +
                         "WHERE NOT EXISTS " +
@@ -259,7 +266,8 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         private fun addDns53Endpoint(db: SupportSQLiteDatabase, name: String, ips: String) {
-            db.execSQL(
+            addEndpoint(
+                db,
                 "INSERT INTO DNSProxyEndpoint(proxyName, proxyType, proxyAppName, proxyIP, " +
                         "proxyPort, isSelected, isCustom, modifiedDataTime, latency) " +
                         "SELECT ?, 'External', 'None', ?, 53, 0, 0, 0, 0 " +

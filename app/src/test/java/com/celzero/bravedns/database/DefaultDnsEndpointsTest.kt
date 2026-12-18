@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -110,6 +111,23 @@ class DefaultDnsEndpointsTest {
         val selected = read { it.dohEndpointsDAO().getAll() }.filter { it.isSelected }
         assertEquals(listOf("Quad9 Secure"), selected.map { it.dohName })
         assertTrue(read { it.dotEndpointDao().getAll() }.any { it.name == "Mine" && it.isCustom })
+    }
+
+    @Test
+    fun `an endpoint that cannot be added does not keep the others out`() {
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL(
+                "CREATE TRIGGER reject_aliyun_dot BEFORE INSERT ON DoTEndpoint " +
+                    "WHEN NEW.url = 'tls://dns.alidns.com' " +
+                    "BEGIN SELECT RAISE(ABORT, 'rejected by the test'); END"
+            )
+        }
+
+        val dot = read { it.dotEndpointDao().getAll() }.map { it.name }
+        assertFalse(dot.contains("Aliyun"))
+        // the entries after the rejected one are still added
+        assertTrue(dot.contains("DNSPod"))
+        assertTrue(read { it.dnsProxyEndpointDAO().getAll() }.any { it.proxyName == "Aliyun" })
     }
 
     private fun context(): Context = ApplicationProvider.getApplicationContext()
