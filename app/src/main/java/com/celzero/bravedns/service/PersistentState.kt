@@ -883,6 +883,7 @@ class PersistentState(context: Context) : SimpleKrate(context), KoinComponent {
     init {
         // must stay below the property declarations, as it uses them
         replaceUnreachableDns()
+        disableRpn()
     }
 
     /**
@@ -896,6 +897,17 @@ class PersistentState(context: Context) : SimpleKrate(context), KoinComponent {
         if (blockFreeDns.endsWith(Constants.BLOCK_FREE_DNS_ZERO)) {
             blockFreeDns =
                 blockFreeDns.replace(Constants.BLOCK_FREE_DNS_ZERO, Constants.ALIDNS_DOH_URL)
+        }
+    }
+
+    /**
+     * Turns RPN off when the saved state has it on. RPN is unavailable in this distribution and
+     * no screen is left to turn it off. The state can come from an older install, or from a
+     * backup restore that was interrupted before it turned RPN off.
+     */
+    private fun disableRpn() {
+        if (rpnState != RpnProxyManager.RpnState.DISABLED.id) {
+            rpnState = RpnProxyManager.RpnState.DISABLED.id
         }
     }
 
