@@ -38,11 +38,9 @@ import com.celzero.bravedns.ui.activity.AppInfoActivity
 import com.celzero.bravedns.ui.activity.AppInfoActivity.Companion.INTENT_UID
 import com.celzero.bravedns.ui.activity.AppListActivity
 import com.celzero.bravedns.ui.activity.AppLockActivity
-import com.celzero.bravedns.ui.activity.FragmentHostActivity
 import com.celzero.bravedns.ui.activity.MiscSettingsActivity.BioMetricType
 import com.celzero.bravedns.ui.activity.PauseActivity
 import com.celzero.bravedns.ui.activity.WgMainActivity
-import com.celzero.bravedns.ui.fragment.RethinkPlusDashboardFragment
 import com.celzero.bravedns.util.Constants
 import com.celzero.bravedns.util.Constants.Companion.NOTIF_INTENT_EXTRA_IAB_CONFLICT_NAME
 import com.celzero.bravedns.util.Constants.Companion.NOTIF_INTENT_EXTRA_IAB_CONFLICT_VALUE
@@ -52,7 +50,6 @@ import com.celzero.bravedns.util.Constants.Companion.NOTIF_INTENT_EXTRA_IAB_DEVI
 import com.celzero.bravedns.util.Constants.Companion.NOTIF_INTENT_EXTRA_IAB_DEVICE_NOT_REGISTERED_VALUE
 import com.celzero.bravedns.util.Themes
 import com.celzero.bravedns.util.Themes.Companion.getCurrentTheme
-import com.celzero.bravedns.util.Utilities
 import com.celzero.bravedns.util.Utilities.isAtleastQ
 import com.celzero.bravedns.util.handleFrostEffectIfNeeded
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -71,10 +68,6 @@ class NotificationHandlerActivity: BaseActivity() {
 
         // tv compose route (e.g. "rpn/dashboard"), read by TvHomeActivity
         const val EXTRA_RPN_ROUTE = "com.celzero.bravedns.extra.RPN_ROUTE"
-
-        // class name, not a class literal: tv source set is absent in phone variants
-        private const val TV_HOME_ACTIVITY_CLASS = "com.celzero.bravedns.tv.ui.TvHomeActivity"
-        private const val TV_RPN_PLUS_ROUTE = "rpn/dashboard"
     }
 
     enum class TrampolineType {
@@ -190,7 +183,10 @@ class NotificationHandlerActivity: BaseActivity() {
         }
     }
 
-    // rebuilds Conflict409 from extras, re-posts it, then opens the RPN dashboard
+    // the three RPN alerts below used to open the RPN dashboard, which is unavailable in this
+    // distribution; they open the home screen instead
+
+    // rebuilds Conflict409 from extras, re-posts it, then opens the home screen
     private fun launchPurchaseConflictAndFinish(intent: Intent) {
         try {
             val operationName = intent.getStringExtra(PurchaseConflictNotifier.EXTRA_OPERATION)
@@ -217,14 +213,14 @@ class NotificationHandlerActivity: BaseActivity() {
 
             Logger.i(LOG_TAG_UI, "launchPurchaseConflictAndFinish: re-posted conflict409, op=$operation")
 
-            launchRpnDashboardAndFinish()
+            launchHomeScreenAndFinish()
         } catch (e: Exception) {
             Logger.e(LOG_TAG_UI, "launchPurchaseConflictAndFinish: error: ${e.message}", e)
             launchHomeScreenAndFinish()
         }
     }
 
-    // rebuilds DeviceNotRegistered from extras, re-posts it, then opens the dashboard
+    // rebuilds DeviceNotRegistered from extras, re-posts it, then opens the home screen
     private fun launchDeviceNotRegisteredAndFinish(intent: Intent) {
         try {
             val error = ServerApiError.DeviceNotRegistered(
@@ -240,14 +236,14 @@ class NotificationHandlerActivity: BaseActivity() {
 
             Logger.i(LOG_TAG_UI, "launchDeviceNotRegisteredAndFinish: re-posted DeviceNotRegistered error")
 
-            launchRpnDashboardAndFinish()
+            launchHomeScreenAndFinish()
         } catch (e: Exception) {
             Logger.e(LOG_TAG_UI, "launchDeviceNotRegisteredAndFinish: error: ${e.message}", e)
             launchHomeScreenAndFinish()
         }
     }
 
-    // rebuilds Unauthorized401 from extras, re-posts it, then opens the dashboard
+    // rebuilds Unauthorized401 from extras, re-posts it, then opens the home screen
     private fun launchDeviceAuthErrorAndFinish(intent: Intent) {
         try {
             val operationName = intent.getStringExtra(DeviceAuthErrorNotifier.EXTRA_OPERATION)
@@ -271,30 +267,11 @@ class NotificationHandlerActivity: BaseActivity() {
 
             Logger.i(LOG_TAG_UI, "launchDeviceAuthErrorAndFinish: re-posted Unauthorized401, op=$operation")
 
-            launchRpnDashboardAndFinish()
+            launchHomeScreenAndFinish()
         } catch (e: Exception) {
             Logger.e(LOG_TAG_UI, "launchDeviceAuthErrorAndFinish: error: ${e.message}", e)
             launchHomeScreenAndFinish()
         }
-    }
-
-    // opens the RPN dashboard (tv routes via EXTRA_RPN_ROUTE) and finishes
-    private fun launchRpnDashboardAndFinish() {
-        val intent = if (Utilities.isTvFlavour()) {
-            Intent().apply {
-                setClassName(packageName, TV_HOME_ACTIVITY_CLASS)
-                putExtra(EXTRA_RPN_ROUTE, TV_RPN_PLUS_ROUTE)
-            }
-        } else {
-            FragmentHostActivity.createIntent(
-                context = this,
-                fragmentClass = RethinkPlusDashboardFragment::class.java,
-                args = Bundle()
-            )
-        }
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        startActivity(intent)
-        finish()
     }
 
     private fun isAppLocked(): Boolean {
