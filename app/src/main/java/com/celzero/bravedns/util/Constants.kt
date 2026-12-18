@@ -332,6 +332,7 @@ class Constants {
 
         // AliDNS; reachable from mainland China, where upstream's zero.rethinkdns.com is not
         const val ALIDNS_DOH_URL = "https://dns.alidns.com/dns-query"
+        const val ALIDNS_DOT_URL = "tls://dns.alidns.com"
 
         // all fallback dns servers should have the corresponding ip address in servers.xml
         val DEFAULT_DNS_LIST =

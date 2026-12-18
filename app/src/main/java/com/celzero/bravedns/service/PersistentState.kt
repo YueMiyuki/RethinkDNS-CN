@@ -60,6 +60,7 @@ class PersistentState(context: Context) : SimpleKrate(context), KoinComponent {
         const val NETWORK = "add_all_networks_to_vpn"
         const val NOTIFICATION_ACTION = "notification_action"
         const val DNS_CHANGE = "connected_dns_name"
+        const val DNS_TYPE = "dns_type"
         const val INTERNET_PROTOCOL = "internet_protocol"
         const val PROTOCOL_TRANSLATION = "protocol_translation"
         const val DEFAULT_DNS_SERVER = "default_dns_query"
@@ -215,10 +216,16 @@ class PersistentState(context: Context) : SimpleKrate(context), KoinComponent {
     // default: true for play store flavor
     var allowBypass by booleanPref("allow_bypass").withDefault<Boolean>(Utilities.isPlayStoreFlavour())
 
-    // user set among AppConfig.DnsType enum; RETHINK_REMOTE is default which is Rethink-DoH
+    // user set among AppConfig.DnsType enum; RETHINK_REMOTE is default which is Rethink-DoH.
+    // unset until a dns is chosen for the first time, see AppConfig.selectDefaultDnsIfUnset
     var dnsType by
-        intPref("dns_type")
+        intPref(DNS_TYPE)
             .withDefault<Int>(AppConfig.DnsType.RETHINK_REMOTE.type)
+
+    // whether a dns has been chosen on this install, be it by the user or by the app
+    fun isDnsTypeSet(): Boolean {
+        return sharedPreferences.contains(DNS_TYPE)
+    }
 
     // whether the app must attempt to startup on reboot if it was running before shutdown
     var prefAutoStartBootUp by booleanPref("auto_start_on_boot").withDefault<Boolean>(true)

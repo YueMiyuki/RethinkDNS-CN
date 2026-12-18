@@ -16,10 +16,12 @@
 package com.celzero.bravedns
 
 import com.celzero.bravedns.util.Logger
+import com.celzero.bravedns.util.Logger.LOG_TAG_DNS
 import com.celzero.bravedns.util.Logger.LOG_TAG_SCHEDULER
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.os.StrictMode
+import com.celzero.bravedns.data.AppConfig
 import com.celzero.bravedns.scheduler.EnhancedBugReport
 import com.celzero.bravedns.scheduler.ScheduleManager
 import com.celzero.bravedns.scheduler.WorkScheduler
@@ -46,6 +48,19 @@ class RethinkDnsApplication : Application(), Configuration.Provider {
         // called from every Application subclass (play overrides this class)
         fun maybeForceTvDebugTestMode(app: Application) {
             if (Utilities.isTvFlavour() && DEBUG) app.get<PersistentState>().appTestMode = true
+        }
+
+        // installs that have never had a dns chosen get this distribution's default dns;
+        // called from every Application subclass (play overrides this class)
+        fun selectDefaultDns(app: Application, scope: CoroutineScope) {
+            scope.launch {
+                try {
+                    app.get<AppConfig>().selectDefaultDnsIfUnset()
+                } catch (e: Exception) {
+                    // retried on the next app start; until then the dns stays as it was
+                    Logger.e(LOG_TAG_DNS, "err selecting the default dns: ${e.message}", e)
+                }
+            }
         }
     }
 
@@ -83,6 +98,7 @@ class RethinkDnsApplication : Application(), Configuration.Provider {
         }
         // app-to-proxy assignments are read by many screens; don't wait for the vpn to load them
         appScope.launch { ProxyManager.ensureLoaded() }
+        selectDefaultDns(this, appScope)
     }
 
     private suspend fun scheduleJobs() {

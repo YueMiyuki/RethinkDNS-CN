@@ -218,7 +218,7 @@ abstract class AppDatabase : RoomDatabase() {
             try {
                 addDoHEndpoint(db, "Aliyun", Constants.ALIDNS_DOH_URL, "aliyun_dns_desc")
                 addDoHEndpoint(db, "DNSPod", "https://doh.pub/dns-query", "dnspod_dns_desc")
-                addDoTEndpoint(db, "Aliyun", "tls://dns.alidns.com", "aliyun_dns_desc")
+                addDoTEndpoint(db, "Aliyun", Constants.ALIDNS_DOT_URL, "aliyun_dns_desc")
                 addDoTEndpoint(db, "DNSPod", "tls://dot.pub", "dnspod_dns_desc")
                 addDns53Endpoint(db, "Aliyun", "223.5.5.5,223.6.6.6")
                 addDns53Endpoint(db, "DNSPod", "119.29.29.29,182.254.116.116")

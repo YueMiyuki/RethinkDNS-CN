@@ -762,6 +762,24 @@ internal constructor(
         )
     }
 
+    /**
+     * Makes Aliyun DoT the dns on installs that have never had a dns chosen. Those would
+     * otherwise use Rethink DNS, which is unreachable from mainland China. Does nothing once a
+     * dns has been chosen, so it is safe to call on every app start.
+     */
+    suspend fun selectDefaultDnsIfUnset() {
+        if (persistentState.isDnsTypeSet()) return
+
+        val endpoint =
+            getAllDefaultDoTEndpoints().firstOrNull { it.url == Constants.ALIDNS_DOT_URL }
+        if (endpoint == null) {
+            Logger.w(LOG_TAG_VPN, "default dot endpoint is missing, dns left unchanged")
+            return
+        }
+        endpoint.isSelected = true
+        handleDoTChanges(endpoint)
+    }
+
     suspend fun handleODoHChanges(oDoHEndpoint: ODoHEndpoint) {
         // if the prev connection was not doh, then remove the connection status from database
         if (getDnsType() != DnsType.ODOH) {

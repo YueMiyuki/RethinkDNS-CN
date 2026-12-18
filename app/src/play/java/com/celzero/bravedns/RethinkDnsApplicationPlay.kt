@@ -91,6 +91,7 @@ class RethinkDnsApplicationPlay : Application(), Configuration.Provider {
         appScope.launch {
             scheduleJobs()
         }
+        RethinkDnsApplication.selectDefaultDns(this, appScope)
     }
 
     private suspend fun scheduleJobs() {
