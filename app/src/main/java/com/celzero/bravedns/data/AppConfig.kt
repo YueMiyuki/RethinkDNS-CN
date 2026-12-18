@@ -60,6 +60,8 @@ import com.celzero.bravedns.util.PcapMode
 import com.celzero.bravedns.util.Utilities.isAtleastQ
 import com.celzero.firestack.intra.Bridge
 import com.celzero.firestack.settings.Settings
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class AppConfig
 internal constructor(
@@ -80,6 +82,7 @@ internal constructor(
     private val eventLogger: EventLogger
 ) {
     private val braveModeObserver: MutableLiveData<Int> = MutableLiveData()
+    private val defaultDnsMutex = Mutex()
     private var pcapFilePath: String = ""
     private var customSocks5Endpoint: ProxyEndpoint? = null
     private var customHttpEndpoint: ProxyEndpoint? = null
@@ -765,19 +768,25 @@ internal constructor(
     /**
      * Makes Aliyun DoT the dns on installs that have never had a dns chosen. Those would
      * otherwise use Rethink DNS, which is unreachable from mainland China. Does nothing once a
-     * dns has been chosen, so it is safe to call on every app start.
+     * dns has been chosen, so it is safe to call on every app start and vpn start.
      */
     suspend fun selectDefaultDnsIfUnset() {
         if (persistentState.isDnsTypeSet()) return
 
-        val endpoint =
-            getAllDefaultDoTEndpoints().firstOrNull { it.url == Constants.ALIDNS_DOT_URL }
-        if (endpoint == null) {
-            Logger.w(LOG_TAG_VPN, "default dot endpoint is missing, dns left unchanged")
-            return
+        // the app and the vpn can both get here on a first start; the later one waits
+        defaultDnsMutex.withLock {
+            val endpoint =
+                getAllDefaultDoTEndpoints().firstOrNull { it.url == Constants.ALIDNS_DOT_URL }
+            if (endpoint == null) {
+                Logger.w(LOG_TAG_VPN, "default dot endpoint is missing, dns left unchanged")
+                return
+            }
+            // a dns may have been chosen while waiting for the lock or for the endpoint
+            if (persistentState.isDnsTypeSet()) return
+
+            endpoint.isSelected = true
+            handleDoTChanges(endpoint)
         }
-        endpoint.isSelected = true
-        handleDoTChanges(endpoint)
     }
 
     suspend fun handleODoHChanges(oDoHEndpoint: ODoHEndpoint) {

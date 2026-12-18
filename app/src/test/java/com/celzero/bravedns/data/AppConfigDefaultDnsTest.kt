@@ -21,20 +21,27 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.celzero.bravedns.database.AppDatabase
+import com.celzero.bravedns.database.DoHEndpoint
 import com.celzero.bravedns.database.DoHEndpointRepository
 import com.celzero.bravedns.database.DoTEndpointRepository
 import com.celzero.bravedns.database.RethinkDnsEndpointRepository
+import com.celzero.bravedns.service.EventLogger
 import com.celzero.bravedns.service.PersistentState
 import com.celzero.bravedns.shadows.LenientResourcesShadow
 import com.celzero.bravedns.util.Constants
 import com.celzero.bravedns.util.Logger
 import io.mockk.Runs
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkObject
+import io.mockk.spyk
 import io.mockk.unmockkAll
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,6 +66,8 @@ class AppConfigDefaultDnsTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
 
+    private val eventLogger = mockk<EventLogger>(relaxed = true)
+
     private lateinit var db: AppDatabase
     private lateinit var state: PersistentState
     private lateinit var appConfig: AppConfig
@@ -77,24 +86,7 @@ class AppConfigDefaultDnsTest {
         db = AppDatabase.restoreProbeBuilder(context, DB_NAME)
 
         state = PersistentState(context)
-        appConfig =
-            AppConfig(
-                context,
-                RethinkDnsEndpointRepository(db.rethinkEndpointDao()),
-                mockk(relaxed = true),
-                DoHEndpointRepository(db.dohEndpointsDAO()),
-                mockk(relaxed = true),
-                mockk(relaxed = true),
-                DoTEndpointRepository(db.dotEndpointDao()),
-                mockk(relaxed = true),
-                mockk(relaxed = true),
-                mockk(relaxed = true),
-                state,
-                mockk(relaxed = true),
-                mockk(relaxed = true),
-                mockk(relaxed = true),
-                mockk(relaxed = true),
-            )
+        appConfig = newAppConfig(DoTEndpointRepository(db.dotEndpointDao()))
     }
 
     @After
@@ -133,9 +125,7 @@ class AppConfigDefaultDnsTest {
     @Test
     fun `dns chosen after the first start is kept`() {
         io { appConfig.selectDefaultDnsIfUnset() }
-        val quad9 = io { db.dohEndpointsDAO().getAll() }.first { it.dohName == "Quad9 Secure" }
-        quad9.isSelected = true
-        io { appConfig.handleDoHChanges(quad9) }
+        io { appConfig.handleDoHChanges(quad9()) }
 
         io { appConfig.selectDefaultDnsIfUnset() }
 
@@ -158,10 +148,67 @@ class AppConfigDefaultDnsTest {
         assertEquals("RDNS Default", io { appConfig.getRemoteRethinkEndpoint() }?.name)
     }
 
+    @Test
+    fun `dns chosen while the default is looked up is kept`() {
+        val dotRepository = spyk(DoTEndpointRepository(db.dotEndpointDao()))
+        val config = newAppConfig(dotRepository)
+        coEvery { dotRepository.getAllDefaultDoTEndpoints() } coAnswers
+            {
+                val endpoints = callOriginal()
+                // the user picks a dns just as the lookup returns
+                config.handleDoHChanges(quad9())
+                endpoints
+            }
+
+        io { config.selectDefaultDnsIfUnset() }
+
+        assertEquals(AppConfig.DnsType.DOH, config.getDnsType())
+        assertEquals("Quad9 Secure", io { config.getDOHDetails() }?.dohName)
+        assertNull(io { config.getDOTDetails() })
+    }
+
+    @Test
+    fun `first starts that overlap select the default dns once`() {
+        runBlocking(Dispatchers.IO) {
+            List(CONCURRENT_STARTS) { async { appConfig.selectDefaultDnsIfUnset() } }.awaitAll()
+        }
+
+        assertEquals(AppConfig.DnsType.DOT, appConfig.getDnsType())
+        // every dns change is recorded as an event
+        verify(exactly = 1) { eventLogger.log(any(), any(), any(), any(), any(), any()) }
+    }
+
+    private fun newAppConfig(dotRepository: DoTEndpointRepository): AppConfig {
+        return AppConfig(
+            context,
+            RethinkDnsEndpointRepository(db.rethinkEndpointDao()),
+            mockk(relaxed = true),
+            DoHEndpointRepository(db.dohEndpointsDAO()),
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            dotRepository,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            state,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+            eventLogger,
+        )
+    }
+
+    private fun quad9(): DoHEndpoint {
+        val endpoint = io { db.dohEndpointsDAO().getAll() }.first { it.dohName == "Quad9 Secure" }
+        endpoint.isSelected = true
+        return endpoint
+    }
+
     // room rejects queries on the main thread, which is where robolectric runs tests
     private fun <T> io(block: suspend () -> T): T = runBlocking(Dispatchers.IO) { block() }
 
     private companion object {
         const val DB_NAME = "default-dns-selection-test.db"
+        const val CONCURRENT_STARTS = 4
     }
 }
