@@ -32,6 +32,7 @@ import com.celzero.firestack.intra.Tunnel
 import io.mockk.Runs
 import io.mockk.clearAllMocks
 import io.mockk.coEvery
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -550,6 +551,32 @@ class GoVpnAdapterTest : KoinTest {
             "http://172.67.70.254/",
             GoVpnAdapter.replaceHostWithIp("http://basic.rethinkdns.com/", "172.67.70.254,104.26.14.30")
         )
+    }
+
+    @Test
+    fun `addTransport selects the default dns before it reads the dns type`() = runTest {
+        val tunnel = mockk<Tunnel>(relaxed = true)
+        every { tunnel.isConnected } returns true
+        every { appConfig.getDnsType() } returns AppConfig.DnsType.SYSTEM_DNS
+
+        newAdapter(tunnel).addTransport()
+
+        coVerifyOrder {
+            appConfig.selectDefaultDnsIfUnset()
+            appConfig.getDnsType()
+        }
+    }
+
+    @Test
+    fun `addTransport goes on when the default dns cannot be selected`() = runTest {
+        val tunnel = mockk<Tunnel>(relaxed = true)
+        every { tunnel.isConnected } returns true
+        every { appConfig.getDnsType() } returns AppConfig.DnsType.SYSTEM_DNS
+        coEvery { appConfig.selectDefaultDnsIfUnset() } throws IllegalStateException("db closed")
+
+        newAdapter(tunnel).addTransport()
+
+        verify { appConfig.getDnsType() }
     }
 
     @Test
