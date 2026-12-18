@@ -26,6 +26,7 @@ import com.celzero.bravedns.rpnproxy.RpnProxyManager
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
+import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import io.mockk.verify
@@ -86,6 +87,16 @@ class RestoreAgentSubscriptionTest {
 
         assertEquals(0, statusDao.getTotalCount())
         assertTrue(historyDao.getRecentHistory().isEmpty())
+        verify(exactly = 1) { RpnProxyManager.deactivateRpn(any()) }
+    }
+
+    @Test
+    fun `rpn is turned off even when the purchases cannot be dropped`() = runBlocking {
+        // an unstubbed mock throws on first use, like a database that cannot be written to
+        val brokenDb = mockk<AppDatabase>()
+
+        RestoreAgent.dropSubscriptionEntries(brokenDb)
+
         verify(exactly = 1) { RpnProxyManager.deactivateRpn(any()) }
     }
 }

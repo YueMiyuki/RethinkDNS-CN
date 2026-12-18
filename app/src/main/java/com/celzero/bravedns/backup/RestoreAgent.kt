@@ -88,8 +88,6 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
                     appDb.subscriptionStatusDao().deleteAll()
                     appDb.subscriptionStateHistoryDao().deleteAll()
                 }
-                // the state machine may have activated rpn before the rows were deleted
-                RpnProxyManager.deactivateRpn("dropped restored purchases")
                 Logger.i(LOG_TAG_BACKUP_RESTORE, "dropped restored subscription entries")
             } catch (e: Exception) {
                 Logger.crash(
@@ -98,6 +96,9 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
                     e
                 )
             }
+            // the state machine may have activated rpn before the rows were deleted; turn it
+            // off whether or not the rows could be deleted
+            RpnProxyManager.deactivateRpn("dropped restored purchases")
         }
     }
 
